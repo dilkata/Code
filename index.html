@@ -1,0 +1,2341 @@
+<!DOCTYPE html>
+<html lang="bg" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CodePilot IDE — Адаптивна среда за програмиране</title>
+
+  <!-- Настройки за самостоятелен изглед и икона на началния екран (Android) -->
+  <meta name="theme-color" content="#070b14" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="application-name" content="CodePilot IDE" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%23070b14'/%3E%3Crect x='16' y='16' width='160' height='160' rx='30' fill='%23eab308'/%3E%3Cpath d='M74 62L42 96l32 34M118 62l32 34-32 34M104 54l-16 84' fill='none' stroke='%23070b14' stroke-width='14' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%23070b14'/%3E%3Crect x='16' y='16' width='160' height='160' rx='30' fill='%23eab308'/%3E%3Cpath d='M74 62L42 96l32 34M118 62l32 34-32 34M104 54l-16 84' fill='none' stroke='%23070b14' stroke-width='14' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link id="pwaManifest" rel="manifest" href="" />
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'Fira Code', 'monospace'],
+          },
+          colors: {
+            navy: {
+              950: '#070b14',
+              900: '#0b1120',
+              850: '#0f172a',
+              800: '#162033',
+              700: '#1e293b',
+              600: '#334155',
+            },
+            gold: {
+              400: '#fbbf24',
+              500: '#f59e0b',
+              600: '#d97706',
+              accent: '#eab308',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- CodeMirror 5 CSS & JS (CDN with fallback handling) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/xml/xml.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/css/css.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/clike/clike.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closetag.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/selection/active-line.min.js"></script>
+
+  <style>
+    /* Основни настройки за височина и скрол на таблет */
+    html, body {
+      height: 100dvh;
+      width: 100vw;
+      overflow: hidden;
+      background-color: #0b1120;
+      color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none;
+    }
+
+    /* Персонализирани скролбари */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #070b14;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Персонализирана тема за CodeMirror 5: Dark Navy + Warm Gold */
+    .CodeMirror {
+      height: 100% !important;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: var(--editor-font-size, 14px);
+      line-height: 1.6;
+      background-color: #0f172a !important;
+      color: #f1f5f9 !important;
+    }
+    .CodeMirror-gutters {
+      background-color: #0b1120 !important;
+      border-right: 1px solid #1e293b !important;
+    }
+    .CodeMirror-linenumber {
+      color: #475569 !important;
+      padding: 0 8px 0 6px !important;
+    }
+    .CodeMirror-cursor {
+      border-left: 2px solid #eab308 !important;
+    }
+    .CodeMirror-selected, .CodeMirror-focused .CodeMirror-selected {
+      background: rgba(234, 179, 8, 0.18) !important;
+    }
+    .CodeMirror-activeline-background {
+      background: rgba(30, 41, 59, 0.55) !important;
+    }
+    .CodeMirror-matchingbracket {
+      color: #fde047 !important;
+      background: rgba(234, 179, 8, 0.22);
+      border-bottom: 1px solid #eab308;
+      font-weight: 600;
+    }
+    /* Подсветка на синтаксиса */
+    .cm-s-codepilot .cm-keyword { color: #f59e0b; font-weight: 600; }
+    .cm-s-codepilot .cm-atom { color: #fb923c; }
+    .cm-s-codepilot .cm-number { color: #fde047; }
+    .cm-s-codepilot .cm-def { color: #60a5fa; }
+    .cm-s-codepilot .cm-variable { color: #f1f5f9; }
+    .cm-s-codepilot .cm-variable-2 { color: #93c5fd; }
+    .cm-s-codepilot .cm-variable-3, .cm-s-codepilot .cm-type { color: #38bdf8; }
+    .cm-s-codepilot .cm-property { color: #cbd5e1; }
+    .cm-s-codepilot .cm-operator { color: #fbbf24; }
+    .cm-s-codepilot .cm-comment { color: #64748b; font-style: italic; }
+    .cm-s-codepilot .cm-string { color: #4ade80; }
+    .cm-s-codepilot .cm-string-2 { color: #86efac; }
+    .cm-s-codepilot .cm-meta { color: #c084fc; }
+    .cm-s-codepilot .cm-qualifier { color: #fbbf24; }
+    .cm-s-codepilot .cm-builtin { color: #38bdf8; }
+    .cm-s-codepilot .cm-bracket { color: #94a3b8; }
+    .cm-s-codepilot .cm-tag { color: #f59e0b; }
+    .cm-s-codepilot .cm-attribute { color: #93c5fd; }
+    .cm-s-codepilot .cm-error { color: #f87171; background: rgba(239, 68, 68, 0.15); }
+
+    /* Анимация за спинър */
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .animate-spin-fast {
+      animation: spin 0.7s linear infinite;
+    }
+
+    /* Плавно показване на чекмеджета */
+    .drawer-transition {
+      transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
+    }
+
+    /* Стилизация на Markdown в AI чата */
+    .ai-markdown p { margin-bottom: 0.5rem; }
+    .ai-markdown p:last-child { margin-bottom: 0; }
+    .ai-markdown ul, .ai-markdown ol { margin-left: 1.25rem; margin-bottom: 0.5rem; }
+    .ai-markdown ul { list-style-type: disc; }
+    .ai-markdown ol { list-style-type: decimal; }
+    .ai-markdown li { margin-bottom: 0.25rem; }
+    .ai-markdown strong { color: #fbbf24; font-weight: 600; }
+    .ai-markdown code.inline-code {
+      background: #070b14;
+      color: #fde047;
+      padding: 0.1rem 0.35rem;
+      border-radius: 0.25rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85em;
+      border: 1px solid #1e293b;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-[100dvh] bg-navy-900 text-slate-100 select-none sm:select-auto">
+
+  <!-- ==================== ГОРНА ЛЕНТА (HEADER) ==================== -->
+  <header class="h-14 shrink-0 bg-navy-950 border-b border-navy-700 px-2.5 sm:px-4 flex items-center justify-between gap-2 z-30">
+    <!-- Лява група: Меню за файлове + Лого -->
+    <div class="flex items-center gap-2 min-w-0">
+      <button id="btnToggleExplorer" title="Файлов мениджър"
+        class="p-2.5 rounded-lg bg-navy-850 hover:bg-navy-800 border border-navy-700 text-slate-300 hover:text-gold-400 active:scale-95 transition flex items-center justify-center">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/>
+        </svg>
+      </button>
+
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-gold-400 to-gold-600 flex items-center justify-center shadow-lg shadow-gold-500/20 shrink-0">
+          <svg class="w-5 h-5 text-navy-950" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/>
+          </svg>
+        </div>
+        <div class="hidden sm:flex flex-col leading-tight min-w-0">
+          <span class="font-bold text-sm tracking-tight text-slate-100 truncate">CodePilot <span class="text-gold-accent">IDE</span></span>
+          <span id="saveStatus" class="text-[11px] text-emerald-400 flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
+            Запазено локално
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Централна група: Стартиране (Run) + C++ настройки -->
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <!-- Компактни настройки за C++ (видими винаги или при C++ файл) -->
+      <div id="cppToolbarGroup" class="hidden md:flex items-center gap-1.5 bg-navy-850 p-1 rounded-lg border border-navy-700">
+        <select id="cppStdSelect" title="C++ стандарт"
+          class="bg-navy-900 text-xs text-slate-200 border border-navy-700 rounded px-2 py-1.5 focus:outline-none focus:border-gold-accent">
+          <option value="c++17" selected>C++17</option>
+          <option value="c++20">C++20</option>
+          <option value="c++11">C++11</option>
+        </select>
+        <select id="cppBackendSelect" title="Компилатор / сървър"
+          class="bg-navy-900 text-xs text-slate-200 border border-navy-700 rounded px-2 py-1.5 focus:outline-none focus:border-gold-accent">
+          <option value="auto" selected>Автоматичен</option>
+          <option value="wandbox">Wandbox</option>
+          <option value="godbolt">Godbolt</option>
+          <option value="judge0">Judge0</option>
+          <option value="ai">AI Симулатор</option>
+        </select>
+      </div>
+
+      <!-- Главен бутон Стартирай (Run) -->
+      <button id="btnRun"
+        class="px-3.5 sm:px-5 py-2.5 rounded-lg bg-gradient-to-r from-gold-accent to-gold-500 hover:from-gold-400 hover:to-gold-accent text-navy-950 font-bold text-sm shadow-lg shadow-gold-500/20 active:scale-95 transition flex items-center gap-2 shrink-0">
+        <svg id="runIcon" class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+          <path d="M8 5v14l11-7z"/>
+        </svg>
+        <span id="runSpinner" class="hidden w-4 h-4 border-2 border-navy-950 border-t-transparent rounded-full animate-spin-fast"></span>
+        <span>Стартирай (Run)</span>
+      </button>
+
+      <!-- Бутон за настройки (мобилни/таблет) -->
+      <button id="btnOpenSettings" title="Настройки"
+        class="p-2.5 rounded-lg bg-navy-850 hover:bg-navy-800 border border-navy-700 text-slate-300 hover:text-gold-400 active:scale-95 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Дясна група: AI Copilot бутон -->
+    <div class="flex items-center gap-2">
+      <button id="btnToggleCopilot"
+        class="px-3 py-2.5 rounded-lg bg-navy-850 hover:bg-navy-800 border border-gold-500/40 text-gold-400 hover:border-gold-400 font-semibold text-sm active:scale-95 transition flex items-center gap-1.5 shrink-0">
+        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z"/>
+        </svg>
+        <span class="hidden sm:inline">Copilot</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== ОСНОВНО РАБОТНО ПРОСТРАНСТВО ==================== -->
+  <div class="flex-1 flex relative overflow-hidden min-h-0">
+
+    <!-- Полупрозрачен фон за мобилни чекмеджета -->
+    <div id="drawerBackdrop" class="hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-30 lg:hidden"></div>
+
+    <!-- ---------- ЛЯВ ПАНЕЛ: ФАЙЛОВ МЕНИДЖЪР (EXPLORER) ---------- -->
+    <aside id="explorerPanel"
+      class="drawer-transition fixed lg:relative inset-y-0 left-0 z-40 lg:z-10 w-72 lg:w-60 shrink-0 bg-navy-900 border-r border-navy-700 flex flex-col transform -translate-x-full lg:translate-x-0">
+      <!-- Заглавие -->
+      <div class="h-11 px-3 flex items-center justify-between border-b border-navy-700/80 shrink-0">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Файлове (Explorer)</span>
+        <div class="flex items-center gap-1">
+          <button id="btnNewFile" title="Нов файл"
+            class="p-1.5 rounded hover:bg-navy-800 text-slate-300 hover:text-gold-400 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+            </svg>
+          </button>
+          <button id="btnCloseExplorerMobile" class="lg:hidden p-1.5 rounded hover:bg-navy-800 text-slate-400">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Шаблони за бързо превключване -->
+      <div class="p-2.5 border-b border-navy-700/80 bg-navy-950/40 shrink-0">
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Шаблони за проект</div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="btnTemplateCpp"
+            class="px-2 py-2 rounded-lg text-xs font-semibold bg-navy-850 hover:bg-navy-800 border border-navy-700 hover:border-gold-500/50 text-sky-400 transition active:scale-95">
+            C++ Проект
+          </button>
+          <button id="btnTemplateWeb"
+            class="px-2 py-2 rounded-lg text-xs font-semibold bg-navy-850 hover:bg-navy-800 border border-navy-700 hover:border-gold-500/50 text-gold-400 transition active:scale-95">
+            Уеб Проект
+          </button>
+        </div>
+      </div>
+
+      <!-- Списък с файлове -->
+      <div id="fileList" class="flex-1 overflow-y-auto p-2 space-y-1">
+        <!-- Динамично генерирани файлове -->
+      </div>
+
+      <!-- Долни действия за файлове: Изтегляне, Експорт, Импорт -->
+      <div class="p-2.5 border-t border-navy-700 bg-navy-950/50 space-y-1.5 shrink-0">
+        <button id="btnDownloadFile"
+          class="w-full py-2 px-3 rounded-lg bg-navy-850 hover:bg-navy-800 border border-navy-700 text-xs font-medium text-slate-200 flex items-center justify-center gap-2 transition">
+          <svg class="w-3.5 h-3.5 text-gold-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+          </svg>
+          Изтегли текущия файл
+        </button>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="btnExportJson"
+            class="py-1.5 px-2 rounded-lg bg-navy-850 hover:bg-navy-800 border border-navy-700 text-[11px] text-slate-300 transition">
+            Експорт JSON
+          </button>
+          <button id="btnImportJson"
+            class="py-1.5 px-2 rounded-lg bg-navy-850 hover:bg-navy-800 border border-navy-700 text-[11px] text-slate-300 transition">
+            Импорт JSON
+          </button>
+          <input type="file" id="importJsonInput" accept=".json,application/json" class="hidden" />
+        </div>
+      </div>
+    </aside>
+
+    <!-- ---------- ЦЕНТРАЛНА КОЛОНА: РЕДАКТОР + ДОЛЕН ПАНЕЛ ---------- -->
+    <main class="flex-1 flex flex-col min-w-0 min-h-0 bg-navy-850">
+
+      <!-- Табове за отворените файлове -->
+      <div id="tabsBar" class="h-10 shrink-0 bg-navy-900 border-b border-navy-700 flex items-center overflow-x-auto no-scrollbar">
+        <!-- Динамично генерирани табове -->
+      </div>
+
+      <!-- Лента за бързи символи за таблет (Touch Toolbar) -->
+      <div id="touchToolbar"
+        class="h-11 shrink-0 bg-navy-950 border-b border-navy-700 flex items-center gap-1 px-2 overflow-x-auto no-scrollbar">
+        <!-- Бутони генерирани чрез JS за чистота -->
+      </div>
+
+      <!-- Област на редактора (CodeMirror 5 или резервен textarea) -->
+      <div id="editorContainer" class="flex-1 relative min-h-[120px] overflow-hidden bg-navy-850">
+        <textarea id="fallbackEditor" spellcheck="false"
+          class="hidden w-full h-full bg-navy-850 text-slate-100 font-mono p-3 resize-none focus:outline-none leading-relaxed"
+          style="font-size: var(--editor-font-size, 14px);"></textarea>
+      </div>
+
+      <!-- ---------- ДОЛЕН ПАНЕЛ: КОНЗОЛА / ВХОД / ПРЕГЛЕД ---------- -->
+      <section id="bottomPanel" class="shrink-0 bg-navy-950 border-t border-navy-700 flex flex-col transition-all duration-200" style="height: 230px;">
+        <!-- Лента с табове и контроли за размер -->
+        <div class="h-10 shrink-0 px-2 bg-navy-900 border-b border-navy-700 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1 h-full overflow-x-auto no-scrollbar">
+            <button data-bottom-tab="console"
+              class="bottom-tab-btn h-full px-3 text-xs font-semibold border-b-2 border-gold-accent text-gold-400 flex items-center gap-1.5 whitespace-nowrap">
+              <span>Конзола</span>
+              <span id="consoleBadge" class="hidden w-2 h-2 rounded-full bg-red-500"></span>
+            </button>
+            <button data-bottom-tab="stdin"
+              class="bottom-tab-btn h-full px-3 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap">
+              Вход (stdin)
+            </button>
+            <button data-bottom-tab="preview"
+              class="bottom-tab-btn h-full px-3 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap">
+              Преглед
+            </button>
+          </div>
+
+          <!-- Статус на изпълнение и бутони за размер -->
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span id="execMeta" class="hidden sm:inline text-[11px] font-mono text-slate-400"></span>
+            <div class="flex items-center bg-navy-950 rounded border border-navy-700 p-0.5 text-[10px]">
+              <button data-panel-size="hidden" title="Скрий" class="panel-size-btn px-1.5 py-0.5 rounded hover:bg-navy-800 text-slate-400">−</button>
+              <button data-panel-size="compact" title="Компактен" class="panel-size-btn px-1.5 py-0.5 rounded hover:bg-navy-800 text-slate-300">S</button>
+              <button data-panel-size="medium" title="Среден" class="panel-size-btn px-1.5 py-0.5 rounded bg-navy-800 text-gold-400">M</button>
+              <button data-panel-size="large" title="Голям" class="panel-size-btn px-1.5 py-0.5 rounded hover:bg-navy-800 text-slate-300">L</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Съдържание: КОНЗОЛА -->
+        <div id="tabContentConsole" class="flex-1 overflow-y-auto p-3 font-mono text-xs sm:text-sm space-y-2 select-text">
+          <div id="consoleOutput" class="space-y-1.5 text-slate-300 whitespace-pre-wrap break-words">
+            <div class="text-slate-500 italic">Готов за стартиране. Натисни „Стартирай (Run)“ за да компилираш C++ или да видиш уеб преглед.</div>
+          </div>
+          <!-- Динамични бутони за действие след грешка или офлайн -->
+          <div id="consoleActions" class="flex flex-wrap gap-2 pt-1"></div>
+        </div>
+
+        <!-- Съдържание: ВХОД (STDIN) -->
+        <div id="tabContentStdin" class="hidden flex-1 flex flex-col p-3 gap-2 min-h-0">
+          <p class="text-xs text-slate-400">
+            Въведи данните за <code class="text-gold-400 font-mono">cin</code> / <code class="text-gold-400 font-mono">getline</code> предварително (ред по ред или разделени с интервал) преди да натиснеш <strong class="text-slate-200">Стартирай</strong>.
+          </p>
+          <textarea id="stdinInput" placeholder="Пример:&#10;Иван&#10;5"
+            class="flex-1 w-full bg-navy-900 border border-navy-700 focus:border-gold-accent rounded-lg p-2.5 font-mono text-xs sm:text-sm text-slate-100 resize-none focus:outline-none"></textarea>
+        </div>
+
+        <!-- Съдържание: ПРЕГЛЕД (LIVE PREVIEW) -->
+        <div id="tabContentPreview" class="hidden flex-1 flex flex-col min-h-0 relative bg-white">
+          <div class="h-8 bg-navy-900 border-b border-navy-700 px-2.5 flex items-center justify-between text-xs text-slate-300 shrink-0">
+            <label class="flex items-center gap-1.5 cursor-pointer select-none">
+              <input id="autoPreviewToggle" type="checkbox" class="accent-gold-accent rounded" />
+              <span>Авто-обновяване</span>
+            </label>
+            <div class="flex items-center gap-2">
+              <button id="btnRefreshPreview" class="px-2 py-0.5 rounded bg-navy-800 hover:bg-navy-700 text-gold-400 text-[11px]">Обнови</button>
+              <button id="btnExpandPreview" class="px-2 py-0.5 rounded bg-navy-800 hover:bg-navy-700 text-slate-200 text-[11px]">Разшири</button>
+            </div>
+          </div>
+          <iframe id="previewFrame" sandbox="allow-scripts allow-modals" class="flex-1 w-full h-full border-0 bg-white"></iframe>
+        </div>
+      </section>
+    </main>
+
+    <!-- ---------- ДЕСЕН ПАНЕЛ: AI COPILOT ---------- -->
+    <aside id="copilotPanel"
+      class="drawer-transition fixed lg:relative inset-y-0 right-0 z-40 lg:z-10 w-[92vw] sm:w-96 lg:w-80 xl:w-96 shrink-0 bg-navy-900 border-l border-navy-700 flex flex-col transform translate-x-full lg:translate-x-0">
+      <!-- Заглавие -->
+      <div class="h-11 px-3 border-b border-navy-700 flex items-center justify-between shrink-0 bg-navy-950/60">
+        <div class="flex items-center gap-2">
+          <svg class="w-4 h-4 text-gold-400" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z"/>
+          </svg>
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-200">AI Copilot</span>
+        </div>
+        <div class="flex items-center gap-1">
+          <!-- Превключвател на режим -->
+          <select id="aiModeSelect" title="Режим на AI"
+            class="bg-navy-900 text-[11px] text-gold-400 border border-navy-700 rounded px-1.5 py-1 focus:outline-none focus:border-gold-accent">
+            <option value="study">Учебен</option>
+            <option value="fast">Бърз код</option>
+          </select>
+          <button id="btnClearChat" title="Изчисти чата"
+            class="p-1.5 rounded hover:bg-navy-800 text-slate-400 hover:text-red-400 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+            </svg>
+          </button>
+          <button id="btnCloseCopilotMobile" class="lg:hidden p-1.5 rounded hover:bg-navy-800 text-slate-400">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Контекст опции -->
+      <div class="px-3 py-2 border-b border-navy-700/80 bg-navy-950/30 flex items-center gap-3 text-[11px] text-slate-300 shrink-0">
+        <label class="flex items-center gap-1.5 cursor-pointer">
+          <input id="ctxActiveFile" type="checkbox" checked class="accent-gold-accent" />
+          <span>Активния файл</span>
+        </label>
+        <label class="flex items-center gap-1.5 cursor-pointer">
+          <input id="ctxAllFiles" type="checkbox" class="accent-gold-accent" />
+          <span>Всички файлове</span>
+        </label>
+      </div>
+
+      <!-- Съобщения в чата -->
+      <div id="aiMessages" class="flex-1 overflow-y-auto p-3 space-y-3 text-xs sm:text-sm select-text">
+        <div class="bg-navy-850 border border-navy-700 rounded-xl p-3 text-slate-300 leading-relaxed">
+          <div class="text-gold-400 font-semibold text-xs mb-1">Здравей! Аз съм твоят CodePilot</div>
+          Мога да ти обяснявам кода стъпка по стъпка, да намирам и поправям грешки в C++, HTML, CSS и JS или да ти генерирам нови функции. Избери бързо действие отдолу или ми пиши!
+        </div>
+      </div>
+
+      <!-- Бързи действия (chips) -->
+      <div class="px-2.5 pt-2 pb-1 border-t border-navy-700/80 bg-navy-950/40 flex gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+        <button data-chip="explain" class="ai-chip px-2.5 py-1.5 rounded-full bg-navy-850 hover:bg-navy-800 border border-navy-700 hover:border-gold-500/50 text-[11px] text-slate-200 whitespace-nowrap transition">Обясни кода</button>
+        <button data-chip="findBugs" class="ai-chip px-2.5 py-1.5 rounded-full bg-navy-850 hover:bg-navy-800 border border-navy-700 hover:border-gold-500/50 text-[11px] text-slate-200 whitespace-nowrap transition">Намери грешки</button>
+        <button data-chip="fixError" class="ai-chip px-2.5 py-1.5 rounded-full bg-navy-850 hover:bg-navy-800 border border-navy-700 hover:border-red-500/50 text-[11px] text-red-300 whitespace-nowrap transition">Поправи грешката</button>
+        <button data-chip="comment" class="ai-chip px-2.5 py-1.5 rounded-full bg-navy-850 hover:bg-navy-800 border border-navy-700 hover:border-gold-500/50 text-[11px] text-slate-200 whitespace-nowrap transition">Коментирай кода</button>
+        <button data-chip="optimize" class="ai-chip px-2.5 py-1.5 rounded-full bg-navy-850 hover:bg-navy-800 border border-navy-700 hover:border-gold-500/50 text-[11px] text-slate-200 whitespace-nowrap transition">Оптимизирай</button>
+        <button data-chip="genInput" class="ai-chip px-2.5 py-1.5 rounded-full bg-navy-850 hover:bg-navy-800 border border-navy-700 hover:border-gold-500/50 text-[11px] text-slate-200 whitespace-nowrap transition">Генерирай пример за вход</button>
+      </div>
+
+      <!-- Поле за въвеждане -->
+      <div class="p-2.5 bg-navy-950/60 shrink-0">
+        <div class="flex items-end gap-2 bg-navy-900 border border-navy-700 focus-within:border-gold-accent rounded-xl p-1.5">
+          <textarea id="aiInput" rows="1" placeholder="Попитай Copilot..."
+            class="flex-1 bg-transparent text-xs sm:text-sm text-slate-100 placeholder-slate-500 px-2 py-1.5 resize-none max-h-28 focus:outline-none"></textarea>
+          <button id="btnSendAi"
+            class="p-2.5 rounded-lg bg-gold-accent hover:bg-gold-400 text-navy-950 font-bold active:scale-95 transition shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ==================== МОДАЛИ (БЕЗ alert/confirm/prompt) ==================== -->
+
+  <!-- Модал: Нов файл / Преименуване -->
+  <div id="fileModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-navy-900 border border-navy-700 rounded-2xl shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 border-b border-navy-700 flex items-center justify-between">
+        <h3 id="fileModalTitle" class="font-bold text-sm text-gold-400">Нов файл</h3>
+        <button id="fileModalClose" class="text-slate-400 hover:text-slate-200">✕</button>
+      </div>
+      <div class="p-4 space-y-3">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Име на файла</label>
+          <input id="fileModalName" type="text" placeholder="напр. utils.cpp"
+            class="w-full bg-navy-950 border border-navy-700 focus:border-gold-accent rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none" />
+        </div>
+        <div id="fileModalExtWrap">
+          <label class="block text-xs text-slate-400 mb-1">Тип / Разширение (ако не е въведено)</label>
+          <select id="fileModalExt"
+            class="w-full bg-navy-950 border border-navy-700 focus:border-gold-accent rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none">
+            <option value=".cpp">C++ (.cpp)</option>
+            <option value=".h">Header (.h)</option>
+            <option value=".html">HTML (.html)</option>
+            <option value=".css">CSS (.css)</option>
+            <option value=".js">JavaScript (.js)</option>
+          </select>
+          <p class="text-[11px] text-slate-400 mt-1.5 leading-snug">
+            Новите C++ / C / Header файлове започват с базов шаблон. В HTML файл напиши <code class="text-gold-400 font-mono">!</code> и натисни <code class="text-gold-400 font-mono">Tab</code>.
+          </p>
+        </div>
+      </div>
+      <div class="px-4 py-3 bg-navy-950/60 border-t border-navy-700 flex justify-end gap-2">
+        <button id="fileModalCancel" class="px-4 py-2 rounded-lg bg-navy-800 text-xs font-semibold text-slate-300">Отказ</button>
+        <button id="fileModalConfirm" class="px-4 py-2 rounded-lg bg-gold-accent hover:bg-gold-400 text-xs font-bold text-navy-950">Запази</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модал: Потвърждение (изтриване / шаблон) -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-navy-900 border border-navy-700 rounded-2xl shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 border-b border-navy-700">
+        <h3 id="confirmModalTitle" class="font-bold text-sm text-slate-100">Потвърждение</h3>
+      </div>
+      <p id="confirmModalText" class="p-4 text-sm text-slate-300 leading-relaxed"></p>
+      <div class="px-4 py-3 bg-navy-950/60 border-t border-navy-700 flex justify-end gap-2">
+        <button id="confirmModalCancel" class="px-4 py-2 rounded-lg bg-navy-800 text-xs font-semibold text-slate-300">Отказ</button>
+        <button id="confirmModalOk" class="px-4 py-2 rounded-lg bg-red-500 hover:bg-red-400 text-xs font-bold text-white">Потвърди</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модал: Настройки (за мобилни/таблет) -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-sm max-h-[90dvh] flex flex-col bg-navy-900 border border-navy-700 rounded-2xl shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 border-b border-navy-700 flex items-center justify-between shrink-0">
+        <h3 class="font-bold text-sm text-gold-400">Настройки на средата</h3>
+        <button id="settingsModalClose" class="text-slate-400 hover:text-slate-200 p-1">✕</button>
+      </div>
+      <div class="p-4 space-y-4 overflow-y-auto">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">C++ Стандарт</label>
+          <select id="mobileCppStd" class="w-full bg-navy-950 border border-navy-700 rounded-lg px-3 py-2 text-sm text-slate-100">
+            <option value="c++17">C++17</option>
+            <option value="c++20">C++20</option>
+            <option value="c++11">C++11</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Компилатор / Сървър за C++</label>
+          <select id="mobileCppBackend" class="w-full bg-navy-950 border border-navy-700 rounded-lg px-3 py-2 text-sm text-slate-100">
+            <option value="auto">Автоматичен (Wandbox → Godbolt → Judge0)</option>
+            <option value="wandbox">Wandbox API</option>
+            <option value="godbolt">Compiler Explorer (Godbolt)</option>
+            <option value="judge0">Judge0 CE API</option>
+            <option value="ai">AI Симулатор (Gemini)</option>
+          </select>
+        </div>
+
+        <!-- Раздел за Gemini API ключ (само локално съхранение) -->
+        <div class="pt-3 border-t border-navy-700/80 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="geminiApiKeyInput" class="text-xs font-semibold text-gold-400">Gemini API ключ (AI Copilot)</label>
+            <span id="apiKeyStatus" class="text-[10px] text-slate-400">○ Няма въведен ключ</span>
+          </div>
+          <p class="text-[11px] text-slate-400 leading-relaxed">
+            Запазва се <strong class="text-slate-200">само локално</strong> на този таблет (не влиза в експорта на файлове). Нужен е, когато отваряш приложението извън този чат. Вземи безплатен ключ от
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-gold-400 underline hover:text-gold-300">Google AI Studio</a>.
+          </p>
+          <div class="flex items-center gap-1.5">
+            <input id="geminiApiKeyInput" type="password" autocomplete="off" spellcheck="false"
+              placeholder="Постави своя API ключ тук..."
+              class="flex-1 min-w-0 bg-navy-950 border border-navy-700 focus:border-gold-accent rounded-lg px-3 py-2 text-xs text-slate-100 font-mono focus:outline-none" />
+            <button id="btnToggleKeyVisibility" type="button"
+              class="px-2.5 py-2 rounded-lg bg-navy-850 hover:bg-navy-800 border border-navy-700 text-[11px] text-slate-300 shrink-0">
+              Покажи
+            </button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btnTestApiKey" type="button"
+              class="flex-1 py-2 px-3 rounded-lg bg-navy-850 hover:bg-navy-800 border border-gold-500/40 text-xs font-semibold text-gold-400 transition active:scale-95">
+              Тествай връзката
+            </button>
+            <button id="btnClearApiKey" type="button"
+              class="py-2 px-3 rounded-lg bg-navy-850 hover:bg-navy-800 border border-navy-700 text-xs text-red-300 transition active:scale-95">
+              Изчисти
+            </button>
+          </div>
+          <div id="apiKeyTestResult" class="hidden text-[11px] rounded-lg px-2.5 py-1.5 border"></div>
+        </div>
+      </div>
+      <div class="px-4 py-3 bg-navy-950/60 border-t border-navy-700 flex justify-end shrink-0">
+        <button id="settingsModalDone" class="px-4 py-2 rounded-lg bg-gold-accent text-xs font-bold text-navy-950">Готово</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast контейнер за известия и Undo -->
+  <div id="toastContainer" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-full max-w-md px-4"></div>
+
+  <!-- ==================== JAVASCRIPT ЛОГИКА ==================== -->
+  <script>
+    (() => {
+      'use strict';
+
+      // ---------- КОНСТАНТИ И ШАБЛОНИ ----------
+      const STORAGE_KEY = 'codepilot_ide_state_v1';
+
+      const TEMPLATES = {
+        cpp: {
+          'main.cpp': `#include <iostream>
+using namespace std;
+
+int main() {
+    
+    return 0;
+}
+`
+        },
+        web: {
+          'index.html': '<!DOCTYPE html>\n' +
+            '<html lang="bg">\n' +
+            '<head>\n' +
+            '    <meta charset="UTF-8" />\n' +
+            '    <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n' +
+            '    <title>Document</title>\n' +
+            '    <link rel="stylesheet" href="style.css" />\n' +
+            '</head>\n' +
+            '<body>\n' +
+            '    \n' +
+            '    <' + 'script src="script.js"><' + '/script>\n' +
+            '</body>\n' +
+            '</html>\n',
+          'style.css': '',
+          'script.js': ''
+        }
+      };
+
+      // ---------- СЪСТОЯНИЕ ----------
+      let state = {
+        files: Object.assign({}, TEMPLATES.cpp),
+        openTabs: ['main.cpp'],
+        activeFile: 'main.cpp',
+        fontSize: 14,
+        stdin: '',
+        cppStd: 'c++17',
+        cppBackend: 'auto',
+        autoPreview: false,
+        panelSize: 'medium',
+        lastError: '',
+        geminiApiKey: ''
+      };
+
+      let cmEditor = null;
+      let isUsingFallback = false;
+      let isRunning = false;
+      let autoPreviewTimer = null;
+      let undoApplySnapshot = null;
+
+      // ---------- ПОМОЩНИ ФУНКЦИИ ----------
+      const $ = function (id) { return document.getElementById(id); };
+
+      // Безопасно UTF-8 Base64 кодиране/декодиране (за кирилица в Judge0)
+      function utf8ToBase64(str) {
+        try {
+          const bytes = new TextEncoder().encode(str || '');
+          let binary = '';
+          for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+          return btoa(binary);
+        } catch (e) {
+          return btoa(unescape(encodeURIComponent(str || '')));
+        }
+      }
+
+      function base64ToUtf8(b64) {
+        if (!b64) return '';
+        try {
+          const binary = atob(b64);
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+          return new TextDecoder('utf-8').decode(bytes);
+        } catch (e) {
+          try {
+            return decodeURIComponent(escape(atob(b64)));
+          } catch (err) {
+            return atob(b64);
+          }
+        }
+      }
+
+      // Локално запазване и зареждане в localStorage
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          const status = $('saveStatus');
+          if (status) {
+            status.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span> Запазено локално';
+            status.className = 'text-[11px] text-emerald-400 flex items-center gap-1';
+          }
+        } catch (e) {
+          const status = $('saveStatus');
+          if (status) {
+            status.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block"></span> Без локален запис';
+            status.className = 'text-[11px] text-amber-400 flex items-center gap-1';
+          }
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+              if (parsed.files && typeof parsed.files === 'object' && Object.keys(parsed.files).length > 0) {
+                state.files = parsed.files;
+              }
+              if (Array.isArray(parsed.openTabs)) {
+                state.openTabs = parsed.openTabs.filter(function (t) { return state.files[t] !== undefined; });
+              }
+              if (parsed.activeFile && state.files[parsed.activeFile] !== undefined) {
+                state.activeFile = parsed.activeFile;
+              } else {
+                state.activeFile = Object.keys(state.files)[0];
+              }
+              if (state.openTabs.indexOf(state.activeFile) === -1) {
+                state.openTabs.push(state.activeFile);
+              }
+              if (typeof parsed.fontSize === 'number') state.fontSize = Math.min(24, Math.max(10, parsed.fontSize));
+              if (typeof parsed.stdin === 'string') state.stdin = parsed.stdin;
+              if (typeof parsed.cppStd === 'string') state.cppStd = parsed.cppStd;
+              if (typeof parsed.cppBackend === 'string') state.cppBackend = parsed.cppBackend;
+              if (typeof parsed.autoPreview === 'boolean') state.autoPreview = parsed.autoPreview;
+              if (typeof parsed.panelSize === 'string') state.panelSize = parsed.panelSize;
+              if (typeof parsed.geminiApiKey === 'string') state.geminiApiKey = parsed.geminiApiKey;
+            }
+          }
+        } catch (e) {
+          // При грешка с localStorage използваме началните стойности
+        }
+        document.documentElement.style.setProperty('--editor-font-size', state.fontSize + 'px');
+      }
+
+      // Известия (toast) с опционален бутон (напр. Undo)
+      function showToast(message, type, action) {
+        const container = $('toastContainer');
+        if (!container) return;
+        const colorMap = {
+          success: 'border-emerald-500/50 text-emerald-200 bg-navy-900',
+          error: 'border-red-500/50 text-red-200 bg-navy-900',
+          gold: 'border-gold-500/50 text-gold-200 bg-navy-900',
+          info: 'border-sky-500/50 text-sky-200 bg-navy-900'
+        };
+        const toast = document.createElement('div');
+        toast.className = 'pointer-events-auto flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border shadow-2xl text-xs font-medium transition-all duration-200 ' + (colorMap[type] || colorMap.info);
+
+        const textSpan = document.createElement('span');
+        textSpan.textContent = message;
+        toast.appendChild(textSpan);
+
+        if (action && action.label && typeof action.onClick === 'function') {
+          const actBtn = document.createElement('button');
+          actBtn.className = 'px-2.5 py-1 rounded-lg bg-gold-accent hover:bg-gold-400 text-navy-950 font-bold text-[11px] shrink-0 transition active:scale-95';
+          actBtn.textContent = action.label;
+          actBtn.addEventListener('click', function () {
+            action.onClick();
+            toast.remove();
+          });
+          toast.appendChild(actBtn);
+        }
+
+        container.appendChild(toast);
+        const duration = action ? 6000 : 3200;
+        setTimeout(function () {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(8px)';
+          setTimeout(function () { toast.remove(); }, 220);
+        }, duration);
+      }
+
+      // Информация за разширение, значка и CodeMirror режим
+      function getFileExtension(filename) {
+        const idx = String(filename || '').lastIndexOf('.');
+        return idx === -1 ? '' : filename.slice(idx).toLowerCase();
+      }
+
+      function getFileBadge(filename) {
+        const ext = getFileExtension(filename);
+        if (ext === '.cpp' || ext === '.cc' || ext === '.cxx') {
+          return { label: 'C++', cls: 'bg-sky-500/20 text-sky-300 border border-sky-500/30' };
+        }
+        if (ext === '.c') {
+          return { label: 'C', cls: 'bg-sky-500/20 text-sky-300 border border-sky-500/30' };
+        }
+        if (ext === '.h' || ext === '.hpp') {
+          return { label: 'H', cls: 'bg-purple-500/20 text-purple-300 border border-purple-500/30' };
+        }
+        if (ext === '.html' || ext === '.htm') {
+          return { label: 'HTML', cls: 'bg-orange-500/20 text-orange-300 border border-orange-500/30' };
+        }
+        if (ext === '.css') {
+          return { label: 'CSS', cls: 'bg-blue-500/20 text-blue-300 border border-blue-500/30' };
+        }
+        if (ext === '.js') {
+          return { label: 'JS', cls: 'bg-amber-500/20 text-amber-300 border border-amber-500/30' };
+        }
+        return { label: 'TXT', cls: 'bg-slate-500/20 text-slate-300 border border-slate-500/30' };
+      }
+
+      function getCodeMirrorMode(filename) {
+        const ext = getFileExtension(filename);
+        if (ext === '.cpp' || ext === '.cc' || ext === '.cxx' || ext === '.h' || ext === '.hpp') return 'text/x-c++src';
+        if (ext === '.c') return 'text/x-csrc';
+        if (ext === '.html' || ext === '.htm') return 'htmlmixed';
+        if (ext === '.css') return 'css';
+        if (ext === '.js') return 'javascript';
+        return 'text/plain';
+      }
+
+      function isWebFile(filename) {
+        return ['.html', '.css', '.js'].includes(getFileExtension(filename));
+      }
+
+      // Начален шаблон (boilerplate) и позиция на курсора за нови файлове
+      function getStarterTemplate(filename) {
+        const ext = getFileExtension(filename);
+        if (ext === '.cpp' || ext === '.cc' || ext === '.cxx') {
+          return {
+            content: '#include <iostream>\nusing namespace std;\n\nint main() {\n    \n    return 0;\n}\n',
+            cursor: { line: 4, ch: 4 }
+          };
+        }
+        if (ext === '.c') {
+          return {
+            content: '#include <stdio.h>\n\nint main() {\n    \n    return 0;\n}\n',
+            cursor: { line: 3, ch: 4 }
+          };
+        }
+        if (ext === '.h' || ext === '.hpp') {
+          const guard = filename
+            .toUpperCase()
+            .replace(/[^A-Z0-9]+/g, '_')
+            .replace(/^_+|_+$/g, '') || 'HEADER_H';
+          return {
+            content: '#ifndef ' + guard + '\n#define ' + guard + '\n\n\n\n#endif\n',
+            cursor: { line: 3, ch: 0 }
+          };
+        }
+        return { content: '', cursor: null };
+      }
+
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      // ---------- ИНИЦИАЛИЗАЦИЯ НА РЕДАКТОРА ----------
+      function initEditor() {
+        const container = $('editorContainer');
+        const fallback = $('fallbackEditor');
+        if (!container || !fallback) return;
+
+        let cmAvailable = false;
+        try {
+          cmAvailable = typeof CodeMirror !== 'undefined';
+        } catch (e) {
+          cmAvailable = false;
+        }
+
+        if (cmAvailable) {
+          cmEditor = CodeMirror(container, {
+            value: state.files[state.activeFile] || '',
+            mode: getCodeMirrorMode(state.activeFile),
+            theme: 'codepilot',
+            lineNumbers: true,
+            autoCloseBrackets: true,
+            autoCloseTags: true,
+            matchBrackets: true,
+            styleActiveLine: true,
+            indentUnit: 4,
+            tabSize: 4,
+            indentWithTabs: false,
+            lineWrapping: false,
+            extraKeys: {
+              Tab: function () {
+                handleTabAction();
+              }
+            }
+          });
+          cmEditor.on('change', () => {
+            const val = cmEditor.getValue();
+            state.files[state.activeFile] = val;
+            saveState();
+            scheduleAutoPreview();
+          });
+        } else {
+          isUsingFallback = true;
+          fallback.classList.remove('hidden');
+          fallback.value = state.files[state.activeFile] || '';
+          fallback.addEventListener('input', () => {
+            state.files[state.activeFile] = fallback.value;
+            saveState();
+            scheduleAutoPreview();
+          });
+          fallback.addEventListener('keydown', (e) => {
+            if (e.key === 'Tab') {
+              e.preventDefault();
+              handleTabAction();
+            }
+          });
+          showToast('CodeMirror CDN не е достъпен — активиран е резервен редактор.', 'gold');
+        }
+      }
+
+      // Четене, запис и вмъкване на текст в редактора (CodeMirror или резервен textarea)
+      function getEditorValue() {
+        if (cmEditor) return cmEditor.getValue();
+        const el = $('fallbackEditor');
+        return el ? el.value : (state.files[state.activeFile] || '');
+      }
+
+      function setEditorValue(content, mode) {
+        const text = content == null ? '' : String(content);
+        if (cmEditor) {
+          cmEditor.setOption('mode', mode || 'text/plain');
+          cmEditor.setValue(text);
+          cmEditor.refresh();
+        } else {
+          const el = $('fallbackEditor');
+          if (el) el.value = text;
+        }
+      }
+
+      function insertAtCursor(text, cursorOffset) {
+        const offset = cursorOffset || 0;
+        if (cmEditor) {
+          cmEditor.focus();
+          const doc = cmEditor.getDoc();
+          doc.replaceSelection(text);
+          if (offset !== 0) {
+            const nextPos = doc.posFromIndex(doc.indexFromPos(doc.getCursor()) + offset);
+            doc.setCursor(nextPos);
+          }
+          state.files[state.activeFile] = cmEditor.getValue();
+          saveState();
+        } else {
+          const el = $('fallbackEditor');
+          if (!el) return;
+          const start = el.selectionStart;
+          const end = el.selectionEnd;
+          el.value = el.value.slice(0, start) + text + el.value.slice(end);
+          const pos = start + text.length + offset;
+          el.selectionStart = el.selectionEnd = Math.max(0, pos);
+          el.focus();
+          state.files[state.activeFile] = el.value;
+          saveState();
+        }
+      }
+
+      // Преместване на курсора на конкретен ред и колона
+      function setEditorCursor(line, ch) {
+        if (cmEditor) {
+          cmEditor.focus();
+          cmEditor.getDoc().setCursor({ line: line, ch: ch });
+        } else {
+          const el = $('fallbackEditor');
+          if (!el) return;
+          const lines = el.value.split('\n');
+          let pos = 0;
+          for (let i = 0; i < Math.min(line, lines.length); i++) {
+            pos += lines[i].length + 1;
+          }
+          pos += Math.min(ch, (lines[line] || '').length);
+          el.focus();
+          el.selectionStart = el.selectionEnd = pos;
+        }
+      }
+
+      // Търсене на Emmet / кодово съкращение (напр. ! + Tab за HTML5)
+      function findSnippetExpansion(before, ext, fullDocText) {
+        const indentMatch = before.match(/^(\s*)/);
+        const indent = indentMatch ? indentMatch[1] : '';
+
+        if (ext === '.html' || ext === '.htm') {
+          const bangMatch = before.match(/(^|[\s>])(!|html:5|html5)$/);
+          if (bangMatch) {
+            const token = bangMatch[2];
+            const lines = [
+              '<!DOCTYPE html>',
+              '<html lang="bg">',
+              '<head>',
+              '    <meta charset="UTF-8" />',
+              '    <meta name="viewport" content="width=device-width, initial-scale=1.0" />',
+              '    <title>Document</title>',
+              '</head>',
+              '<body>',
+              '    \u0000',
+              '</body>',
+              '</html>'
+            ];
+            return {
+              replaceLen: token.length,
+              rawText: lines.join('\n' + indent)
+            };
+          }
+
+          const specialMatch = before.match(/(^|[\s>])(link:css|script:src|meta:vp)$/);
+          if (specialMatch) {
+            const token = specialMatch[2];
+            const map = {
+              'link:css': '<link rel="stylesheet" href="\u0000style.css" />',
+              'script:src': '<' + 'script src="\u0000script.js"></' + 'script>',
+              'meta:vp': '<meta name="viewport" content="width=device-width, initial-scale=1.0" />\u0000'
+            };
+            return {
+              replaceLen: token.length,
+              rawText: map[token]
+            };
+          }
+
+          const tagMatch = before.match(/(^|[\s>])([a-z][a-z0-9]*)([.#][a-zA-Z0-9_-]+)?$/);
+          if (tagMatch) {
+            const tag = tagMatch[2].toLowerCase();
+            const suffix = tagMatch[3] || '';
+            const fullToken = tagMatch[2] + suffix;
+            const allowedTags = [
+              'html', 'head', 'body', 'title', 'style', 'script', 'link', 'meta',
+              'header', 'nav', 'main', 'section', 'article', 'aside', 'footer',
+              'div', 'span', 'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+              'a', 'img', 'button', 'input', 'textarea', 'select', 'option', 'form', 'label',
+              'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tr', 'th', 'td',
+              'strong', 'em', 'code', 'pre', 'br', 'hr', 'canvas'
+            ];
+            if (allowedTags.indexOf(tag) !== -1) {
+              let attr = '';
+              if (suffix) {
+                const attrName = suffix[0] === '.' ? 'class' : 'id';
+                attr = ' ' + attrName + '="' + suffix.slice(1) + '"';
+              }
+              const voidTags = ['meta', 'link', 'img', 'input', 'br', 'hr'];
+              let snippet = '';
+              if (voidTags.indexOf(tag) !== -1) {
+                if (tag === 'img') snippet = '<img' + attr + ' src="\u0000" alt="" />';
+                else if (tag === 'input') snippet = '<input' + attr + ' type="\u0000text" />';
+                else if (tag === 'link') snippet = '<link' + attr + ' rel="stylesheet" href="\u0000" />';
+                else snippet = '<' + tag + attr + ' />\u0000';
+              } else if (tag === 'a') {
+                snippet = '<a' + attr + ' href="\u0000"></a>';
+              } else if (tag === 'script') {
+                snippet = '<' + 'script' + attr + '>\u0000<' + '/script>';
+              } else {
+                snippet = '<' + tag + attr + '>\u0000</' + tag + '>';
+              }
+              return {
+                replaceLen: fullToken.length,
+                rawText: snippet
+              };
+            }
+          }
+        }
+
+        if (ext === '.cpp' || ext === '.cc' || ext === '.cxx' || ext === '.c') {
+          const cppMatch = before.match(/(^|[\s;{}])(main|inc|for|while|if)$/);
+          if (cppMatch) {
+            const token = cppMatch[2];
+            const isC = ext === '.c';
+            const hasInclude = /#include\s*</.test(fullDocText || '');
+            let rawText = '';
+            if (token === 'main') {
+              if (hasInclude) {
+                rawText = 'int main() {\n' + indent + '    \u0000\n' + indent + '    return 0;\n' + indent + '}';
+              } else {
+                rawText = isC
+                  ? '#include <stdio.h>\n\nint main() {\n    \u0000\n    return 0;\n}'
+                  : '#include <iostream>\nusing namespace std;\n\nint main() {\n    \u0000\n    return 0;\n}';
+              }
+            } else if (token === 'inc') {
+              rawText = '#include <\u0000>';
+            } else if (token === 'for') {
+              rawText = 'for (int i = 0; i < \u0000; i++) {\n' + indent + '    \n' + indent + '}';
+            } else if (token === 'while') {
+              rawText = 'while (\u0000) {\n' + indent + '    \n' + indent + '}';
+            } else if (token === 'if') {
+              rawText = 'if (\u0000) {\n' + indent + '    \n' + indent + '}';
+            }
+            return {
+              replaceLen: token.length,
+              rawText: rawText
+            };
+          }
+        }
+
+        return null;
+      }
+
+      // Опит за разгъване на съкращение при натискане на Tab
+      function tryExpandSnippet() {
+        const ext = getFileExtension(state.activeFile);
+        if (cmEditor) {
+          const doc = cmEditor.getDoc();
+          if (doc.somethingSelected()) return false;
+          const cur = doc.getCursor();
+          const lineText = doc.getLine(cur.line);
+          const before = lineText.slice(0, cur.ch);
+          const exp = findSnippetExpansion(before, ext, cmEditor.getValue());
+          if (!exp) return false;
+
+          const from = { line: cur.line, ch: cur.ch - exp.replaceLen };
+          const to = { line: cur.line, ch: cur.ch };
+          const markerIdx = exp.rawText.indexOf('\u0000');
+          const cleanText = exp.rawText.replace('\u0000', '');
+          doc.replaceRange(cleanText, from, to);
+
+          if (markerIdx !== -1) {
+            const beforeMarker = exp.rawText.slice(0, markerIdx).split('\n');
+            const targetLine = from.line + beforeMarker.length - 1;
+            const targetCh = beforeMarker.length === 1
+              ? from.ch + beforeMarker[0].length
+              : beforeMarker[beforeMarker.length - 1].length;
+            doc.setCursor({ line: targetLine, ch: targetCh });
+          }
+          return true;
+        } else {
+          const el = $('fallbackEditor');
+          if (!el || el.selectionStart !== el.selectionEnd) return false;
+          const pos = el.selectionStart;
+          const lineStart = el.value.lastIndexOf('\n', pos - 1) + 1;
+          const before = el.value.slice(lineStart, pos);
+          const exp = findSnippetExpansion(before, ext, el.value);
+          if (!exp) return false;
+
+          const replaceStart = pos - exp.replaceLen;
+          const markerIdx = exp.rawText.indexOf('\u0000');
+          const cleanText = exp.rawText.replace('\u0000', '');
+          el.value = el.value.slice(0, replaceStart) + cleanText + el.value.slice(pos);
+          const cursorPos = markerIdx !== -1 ? replaceStart + markerIdx : replaceStart + cleanText.length;
+          el.selectionStart = el.selectionEnd = cursorPos;
+          state.files[state.activeFile] = el.value;
+          saveState();
+          scheduleAutoPreview();
+          return true;
+        }
+      }
+
+      // Общ обработчик за Tab клавиш и Tab бутон от Touch лентата
+      function handleTabAction() {
+        if (cmEditor) cmEditor.focus();
+        else $('fallbackEditor').focus();
+
+        if (tryExpandSnippet()) return;
+
+        if (cmEditor) {
+          const doc = cmEditor.getDoc();
+          if (doc.somethingSelected()) {
+            cmEditor.execCommand('indentMore');
+          } else {
+            doc.replaceSelection('    ');
+          }
+        } else {
+          insertAtCursor('    ', 0);
+        }
+      }
+
+      // ---------- TOUCH TOOLBAR ----------
+      function buildTouchToolbar() {
+        const items = [
+          { label: 'Tab', action: () => handleTabAction() },
+          { label: '{ }', insert: '{}', offset: -1 },
+          { label: '( )', insert: '()', offset: -1 },
+          { label: '[ ]', insert: '[]', offset: -1 },
+          { label: ';', insert: ';' },
+          { label: '"', insert: '""', offset: -1 },
+          { label: "'", insert: "''", offset: -1 },
+          { label: '<', insert: '<' },
+          { label: '>', insert: '>' },
+          { label: '=', insert: '=' },
+          { label: '==', insert: '==' },
+          { label: '!=', insert: '!=' },
+          { label: '<<', insert: '<< ' },
+          { label: '>>', insert: '>> ' },
+          { label: '&&', insert: ' && ' },
+          { label: '||', insert: ' || ' },
+          { label: '//', insert: '// ' },
+          { label: '#include', insert: '#include <iostream>\n' },
+          { label: 'cout', insert: 'cout << ' },
+          { label: 'cin', insert: 'cin >> ' },
+          { label: 'Undo', action: () => cmEditor && cmEditor.undo() },
+          { label: 'Redo', action: () => cmEditor && cmEditor.redo() },
+          { label: 'A-', action: () => changeFontSize(-1) },
+          { label: 'A+', action: () => changeFontSize(1) }
+        ];
+        const bar = $('touchToolbar');
+        bar.innerHTML = '';
+        items.forEach((it) => {
+          const btn = document.createElement('button');
+          btn.className = 'px-2.5 py-1.5 rounded-md bg-navy-850 hover:bg-navy-800 border border-navy-700 text-xs font-mono font-medium text-slate-200 hover:text-gold-400 active:scale-95 transition shrink-0';
+          btn.textContent = it.label;
+          btn.addEventListener('click', () => {
+            if (it.action) it.action();
+            else insertAtCursor(it.insert, it.offset || 0);
+          });
+          bar.appendChild(btn);
+        });
+      }
+
+      function changeFontSize(delta) {
+        state.fontSize = Math.min(24, Math.max(10, state.fontSize + delta));
+        document.documentElement.style.setProperty('--editor-font-size', state.fontSize + 'px');
+        if (cmEditor) cmEditor.refresh();
+        saveState();
+      }
+
+      // ---------- РЕНДЕРИРАНЕ НА ФАЙЛОВЕ И ТАБОВЕ ----------
+      function renderFileList() {
+        const list = $('fileList');
+        list.innerHTML = '';
+        Object.keys(state.files).sort().forEach((name) => {
+          const isActive = name === state.activeFile;
+          const badge = getFileBadge(name);
+          const row = document.createElement('div');
+          row.className = `group flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-lg cursor-pointer transition ${
+            isActive ? 'bg-navy-800 border border-gold-500/40 text-gold-300' : 'hover:bg-navy-850 border border-transparent text-slate-300'
+          }`;
+          row.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+              <span class="text-[9px] font-bold px-1.5 py-0.5 rounded ${badge.cls} shrink-0">${badge.label}</span>
+              <span class="text-xs font-medium truncate">${escapeHtml(name)}</span>
+            </div>
+            <div class="flex items-center gap-0.5 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 transition">
+              <button data-rename="${escapeHtml(name)}" title="Преименувай" class="p-1 rounded hover:bg-navy-700 text-slate-400 hover:text-gold-400">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536M9 11l6-6 3 3-6 6H9v-3z"/></svg>
+              </button>
+              <button data-delete="${escapeHtml(name)}" title="Изтрий" class="p-1 rounded hover:bg-navy-700 text-slate-400 hover:text-red-400">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+              </button>
+            </div>
+          `;
+          row.addEventListener('click', (e) => {
+            if (e.target.closest('[data-rename]')) {
+              openFileModal('rename', name);
+              return;
+            }
+            if (e.target.closest('[data-delete]')) {
+              confirmDeleteFile(name);
+              return;
+            }
+            openFile(name);
+            closeMobileDrawers();
+          });
+          list.appendChild(row);
+        });
+      }
+
+      function renderTabs() {
+        const bar = $('tabsBar');
+        bar.innerHTML = '';
+        state.openTabs.forEach((name) => {
+          if (state.files[name] === undefined) return;
+          const isActive = name === state.activeFile;
+          const badge = getFileBadge(name);
+          const tab = document.createElement('div');
+          tab.className = `h-full px-3 flex items-center gap-2 border-r border-navy-700 border-b-2 cursor-pointer shrink-0 transition ${
+            isActive ? 'bg-navy-850 border-b-gold-accent text-slate-100' : 'bg-navy-900 border-b-transparent text-slate-400 hover:bg-navy-850/60 hover:text-slate-200'
+          }`;
+          tab.innerHTML = `
+            <span class="text-[9px] font-bold px-1 py-0.5 rounded ${badge.cls}">${badge.label}</span>
+            <span class="text-xs font-medium">${escapeHtml(name)}</span>
+            <button data-close-tab="${escapeHtml(name)}" class="ml-1 text-slate-500 hover:text-red-400 text-sm leading-none">×</button>
+          `;
+          tab.addEventListener('click', (e) => {
+            if (e.target.closest('[data-close-tab]')) {
+              e.stopPropagation();
+              closeTab(name);
+              return;
+            }
+            openFile(name);
+          });
+          bar.appendChild(tab);
+        });
+      }
+
+      function openFile(name) {
+        if (state.files[name] === undefined) return;
+        state.activeFile = name;
+        if (!state.openTabs.includes(name)) state.openTabs.push(name);
+        setEditorValue(state.files[name], getCodeMirrorMode(name));
+        renderFileList();
+        renderTabs();
+        saveState();
+      }
+
+      function closeTab(name) {
+        state.openTabs = state.openTabs.filter((t) => t !== name);
+        if (state.activeFile === name) {
+          if (state.openTabs.length > 0) {
+            state.activeFile = state.openTabs[state.openTabs.length - 1];
+            setEditorValue(state.files[state.activeFile], getCodeMirrorMode(state.activeFile));
+          } else {
+            const first = Object.keys(state.files)[0];
+            if (first) openFile(first);
+          }
+        }
+        renderTabs();
+        renderFileList();
+        saveState();
+      }
+
+      // ---------- МОДАЛИ ЗА ФАЙЛОВЕ ----------
+      let fileModalMode = 'new';
+      let fileModalTarget = null;
+
+      function openFileModal(mode, targetName = '') {
+        fileModalMode = mode;
+        fileModalTarget = targetName;
+        $('fileModalTitle').textContent = mode === 'new' ? 'Създай нов файл' : 'Преименувай файл';
+        $('fileModalName').value = mode === 'rename' ? targetName : '';
+        $('fileModalExtWrap').classList.toggle('hidden', mode === 'rename');
+        $('fileModal').classList.remove('hidden');
+        setTimeout(() => $('fileModalName').focus(), 50);
+      }
+
+      function closeFileModal() {
+        $('fileModal').classList.add('hidden');
+      }
+
+      function submitFileModal() {
+        let name = $('fileModalName').value.trim();
+        if (!name) {
+          showToast('Моля, въведи име на файла.', 'error');
+          return;
+        }
+        if (fileModalMode === 'new') {
+          if (!name.includes('.')) name += $('fileModalExt').value;
+          if (state.files[name] !== undefined) {
+            showToast('Вече съществува файл с това име.', 'error');
+            return;
+          }
+          const starter = getStarterTemplate(name);
+          state.files[name] = starter.content;
+          openFile(name);
+          closeFileModal();
+          if (starter.cursor) {
+            setTimeout(() => setEditorCursor(starter.cursor.line, starter.cursor.ch), 30);
+          }
+          showToast(`Създаден е ${name}`, 'success');
+          return;
+        } else if (fileModalMode === 'rename' && fileModalTarget) {
+          if (name === fileModalTarget) {
+            closeFileModal();
+            return;
+          }
+          if (state.files[name] !== undefined) {
+            showToast('Вече съществува файл с това име.', 'error');
+            return;
+          }
+          state.files[name] = state.files[fileModalTarget];
+          delete state.files[fileModalTarget];
+          state.openTabs = state.openTabs.map((t) => (t === fileModalTarget ? name : t));
+          if (state.activeFile === fileModalTarget) state.activeFile = name;
+          renderFileList();
+          renderTabs();
+          saveState();
+          showToast(`Преименувано на ${name}`, 'success');
+        }
+        closeFileModal();
+      }
+
+      let confirmCallback = null;
+      function openConfirmModal(title, text, onOk) {
+        $('confirmModalTitle').textContent = title;
+        $('confirmModalText').textContent = text;
+        confirmCallback = onOk;
+        $('confirmModal').classList.remove('hidden');
+      }
+
+      function confirmDeleteFile(name) {
+        if (Object.keys(state.files).length <= 1) {
+          showToast('Не можеш да изтриеш последния файл в проекта.', 'error');
+          return;
+        }
+        openConfirmModal('Изтриване на файл', `Сигурен ли си, че искаш да изтриеш "${name}"?`, () => {
+          delete state.files[name];
+          closeTab(name);
+          showToast(`Файлът ${name} е изтрит.`, 'info');
+        });
+      }
+
+      // ---------- ДОЛЕН ПАНЕЛ: ТАБОВЕ И РАЗМЕР ----------
+      function switchBottomTab(tabName) {
+        document.querySelectorAll('.bottom-tab-btn').forEach((btn) => {
+          const active = btn.dataset.bottomTab === tabName;
+          btn.classList.toggle('border-gold-accent', active);
+          btn.classList.toggle('text-gold-400', active);
+          btn.classList.toggle('border-transparent', !active);
+          btn.classList.toggle('text-slate-400', !active);
+        });
+        $('tabContentConsole').classList.toggle('hidden', tabName !== 'console');
+        $('tabContentStdin').classList.toggle('hidden', tabName !== 'stdin');
+        $('tabContentPreview').classList.toggle('hidden', tabName !== 'preview');
+        if (tabName === 'console') $('consoleBadge').classList.add('hidden');
+        if (state.panelSize === 'hidden') setPanelSize('medium');
+      }
+
+      function setPanelSize(size) {
+        state.panelSize = size;
+        const panel = $('bottomPanel');
+        const heights = { hidden: '40px', compact: '140px', medium: '230px', large: '48dvh' };
+        panel.style.height = heights[size] || '230px';
+        document.querySelectorAll('.panel-size-btn').forEach((b) => {
+          const active = b.dataset.panelSize === size;
+          b.classList.toggle('bg-navy-800', active);
+          b.classList.toggle('text-gold-400', active);
+        });
+        setTimeout(() => cmEditor && cmEditor.refresh(), 220);
+        saveState();
+      }
+
+      function clearConsole() {
+        $('consoleOutput').innerHTML = '';
+        $('consoleActions').innerHTML = '';
+        $('consoleBadge').classList.add('hidden');
+      }
+
+      function appendConsole(text, cls = 'text-slate-200') {
+        const line = document.createElement('div');
+        line.className = cls;
+        line.textContent = text;
+        $('consoleOutput').appendChild(line);
+        $('tabContentConsole').scrollTop = $('tabContentConsole').scrollHeight;
+      }
+
+      function addConsoleAction(label, cls, onClick) {
+        const btn = document.createElement('button');
+        btn.className = `px-3 py-1.5 rounded-lg text-xs font-semibold transition active:scale-95 ${cls}`;
+        btn.textContent = label;
+        btn.onclick = onClick;
+        $('consoleActions').appendChild(btn);
+      }
+
+      // ---------- ИЗПЪЛНЕНИЕ: HTML / CSS / JS (LIVE PREVIEW) ----------
+      function buildPreviewHtml() {
+        let html = state.files['index.html'];
+        if (html === undefined) {
+          const firstHtml = Object.keys(state.files).find((f) => f.endsWith('.html'));
+          html = firstHtml ? state.files[firstHtml] : '<!DOCTYPE html><html lang="bg"><body><h3>Няма намерен .html файл.</h3></body></html>';
+        }
+
+        const scriptOpen = '<' + 'script';
+        const scriptClose = '<' + '/script>';
+
+        // Вграждане на локални CSS файлове
+        Object.keys(state.files).forEach((fname) => {
+          if (fname.endsWith('.css')) {
+            const cssContent = state.files[fname];
+            const escapedName = fname.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const linkRegex = new RegExp('<link[^>]*href=["\']\\.?\\/?' + escapedName + '["\'][^>]*>', 'gi');
+            if (linkRegex.test(html)) {
+              html = html.replace(linkRegex, () => '<style>\n' + cssContent + '\n</style>');
+            } else {
+              html = html.replace('</head>', () => '<style>\n' + cssContent + '\n</style>\n</head>');
+            }
+          }
+        });
+
+        // Скрипт за прихващане на console.* и грешки (без литерален script таг в изходния код)
+        const bridgeScript = '\n' + scriptOpen + '>\n' +
+          '(function(){\n' +
+          '  const send = function(level, args) {\n' +
+          '    try {\n' +
+          '      const text = args.map(function(a) { return typeof a === "object" ? JSON.stringify(a) : String(a); }).join(" ");\n' +
+          '      parent.postMessage({ type: "codepilot-console", level: level, text: text }, "*");\n' +
+          '    } catch(e) {}\n' +
+          '  };\n' +
+          '  ["log","warn","error","info"].forEach(function(lvl) {\n' +
+          '    const orig = console[lvl];\n' +
+          '    console[lvl] = function() {\n' +
+          '      const args = Array.prototype.slice.call(arguments);\n' +
+          '      send(lvl, args);\n' +
+          '      if (orig) orig.apply(console, args);\n' +
+          '    };\n' +
+          '  });\n' +
+          '  window.addEventListener("error", function(e) {\n' +
+          '    send("error", ["Грешка: " + e.message + " (ред " + e.lineno + ")"]);\n' +
+          '  });\n' +
+          '})();\n' +
+          scriptClose + '\n';
+
+        if (html.includes('<head>')) {
+          html = html.replace('<head>', () => '<head>' + bridgeScript);
+        } else {
+          html = bridgeScript + html;
+        }
+
+        // Вграждане на локални JS файлове
+        Object.keys(state.files).forEach((fname) => {
+          if (fname.endsWith('.js')) {
+            const jsContent = state.files[fname];
+            const escapedName = fname.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const scriptRegex = new RegExp(scriptOpen + '[^>]*src=["\']\\.?\\/?' + escapedName + '["\'][^>]*>' + scriptClose, 'gi');
+            if (scriptRegex.test(html)) {
+              html = html.replace(scriptRegex, () => scriptOpen + '>\n' + jsContent + '\n' + scriptClose);
+            } else {
+              html = html.replace('</body>', () => scriptOpen + '>\n' + jsContent + '\n' + scriptClose + '\n</body>');
+            }
+          }
+        });
+
+        return html;
+      }
+
+      function runWebPreview(switchTab = true) {
+        clearConsole();
+        appendConsole('[Уеб Преглед] Обновяване на Live Preview...', 'text-gold-400');
+        $('previewFrame').srcdoc = buildPreviewHtml();
+        if (switchTab) switchBottomTab('preview');
+        $('execMeta').textContent = 'Live Preview';
+      }
+
+      function scheduleAutoPreview() {
+        if (!state.autoPreview || !isWebFile(state.activeFile)) return;
+        clearTimeout(autoPreviewTimer);
+        autoPreviewTimer = setTimeout(() => runWebPreview(false), 600);
+      }
+
+      window.addEventListener('message', (e) => {
+        if (e.data && e.data.type === 'codepilot-console') {
+          const { level, text } = e.data;
+          const cls = level === 'error' ? 'text-red-400' : level === 'warn' ? 'text-amber-300' : 'text-emerald-300';
+          appendConsole(`[console.${level}] ${text}`, cls);
+          if (level === 'error') {
+            state.lastError = text;
+            $('consoleBadge').classList.remove('hidden');
+          }
+        }
+      });
+
+      // ---------- ИЗПЪЛНЕНИЕ: C++ (WANDBOX / GODBOLT / JUDGE0 / AI) ----------
+      function fetchWithTimeout(url, options, timeoutMs = 10000) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        return fetch(url, Object.assign({}, options, { signal: controller.signal }))
+          .then((res) => {
+            clearTimeout(timer);
+            return res;
+          })
+          .catch((err) => {
+            clearTimeout(timer);
+            throw err;
+          });
+      }
+
+      function runViaWandbox(code, std, stdin) {
+        const optStd = std === 'c++20' ? 'c++2a' : std;
+        return fetchWithTimeout('https://wandbox.org/api/compile.json', {
+          method: 'POST',
+          mode: 'cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            code: code,
+            compiler: 'gcc-head',
+            options: optStd + ',warning',
+            stdin: stdin
+          })
+        }, 12000).then((res) => {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
+        }).then((data) => {
+          return {
+            server: 'Wandbox (gcc-head)',
+            compileErr: [data.compiler_error, data.compiler_message].filter(Boolean).join('\n').trim(),
+            stdout: data.program_message || '',
+            stderr: data.program_error || '',
+            exitCode: data.status !== undefined ? Number(data.status) : 0
+          };
+        });
+      }
+
+      function runViaGodbolt(code, std, stdin) {
+        return fetchWithTimeout('https://godbolt.org/api/compiler/g132/compile', {
+          method: 'POST',
+          mode: 'cors',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+          },
+          body: JSON.stringify({
+            source: code,
+            lang: 'c++',
+            allowStoreCodeDebug: false,
+            options: {
+              userArguments: '-std=' + std + ' -Wall',
+              executeParameters: {
+                args: [],
+                stdin: stdin
+              },
+              compilerOptions: {
+                executorRequest: true
+              },
+              filters: {
+                execute: true
+              }
+            }
+          })
+        }, 14000).then((res) => {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
+        }).then((data) => {
+          const joinLines = (arr) => Array.isArray(arr) ? arr.map((l) => l.text).join('\n') : '';
+          const buildErr = data.buildResult ? joinLines(data.buildResult.stderr) : '';
+          const didExecute = data.didExecute !== false;
+          const fallbackCode = (data.buildResult && data.buildResult.code !== undefined && data.buildResult.code !== null)
+            ? data.buildResult.code
+            : 0;
+          return {
+            server: 'Godbolt (g132)',
+            compileErr: buildErr.trim(),
+            stdout: didExecute ? joinLines(data.stdout) : '',
+            stderr: didExecute ? joinLines(data.stderr) : '',
+            exitCode: data.code !== undefined ? Number(data.code) : fallbackCode
+          };
+        });
+      }
+
+      function runViaJudge0(code, std, stdin) {
+        return fetchWithTimeout('https://ce.judge0.com/submissions?base64_encoded=true&wait=true', {
+          method: 'POST',
+          mode: 'cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            language_id: 54,
+            source_code: utf8ToBase64(code),
+            stdin: utf8ToBase64(stdin),
+            compiler_options: '-std=' + (std === 'c++20' ? 'c++2a' : std) + ' -Wall'
+          })
+        }, 15000).then((res) => {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
+        }).then((data) => {
+          const compileOut = base64ToUtf8(data.compile_output);
+          const stdout = base64ToUtf8(data.stdout);
+          const stderr = base64ToUtf8(data.stderr);
+          const statusDesc = (data.status && data.status.description) ? data.status.description : '';
+          const statusId = data.status ? data.status.id : null;
+          const exitCode = data.exit_code !== null && data.exit_code !== undefined
+            ? Number(data.exit_code)
+            : (statusId === 3 ? 0 : 1);
+          return {
+            server: 'Judge0 CE (' + (statusDesc || 'GCC') + ')',
+            compileErr: compileOut.trim(),
+            stdout: stdout,
+            stderr: stderr,
+            exitCode: exitCode
+          };
+        });
+      }
+
+      // Обновяване на индикатора за състоянието на локалния API ключ
+      function updateApiKeyStatus() {
+        const el = $('apiKeyStatus');
+        if (!el) return;
+        const hasKey = Boolean((state.geminiApiKey || '').trim());
+        el.textContent = hasKey ? '● Запазен локално' : '○ Няма въведен ключ';
+        el.className = hasKey ? 'text-[10px] text-emerald-400' : 'text-[10px] text-slate-400';
+      }
+
+      // Динамичен Web App Manifest за по-чиста икона и цял екран на Android Chrome
+      function setupPwaManifest() {
+        try {
+          if (location.protocol !== 'https:' && location.protocol !== 'http:') return;
+          const manifestEl = $('pwaManifest');
+          if (!manifestEl) return;
+          const iconSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%23070b14'/%3E%3Crect x='16' y='16' width='160' height='160' rx='30' fill='%23eab308'/%3E%3Cpath d='M74 62L42 96l32 34M118 62l32 34-32 34M104 54l-16 84' fill='none' stroke='%23070b14' stroke-width='14' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E";
+          const manifest = {
+            name: 'CodePilot IDE',
+            short_name: 'CodePilot',
+            description: 'Адаптивна среда за програмиране (C++, HTML, CSS, JS) с AI Copilot',
+            start_url: location.href.split('#')[0],
+            display: 'standalone',
+            orientation: 'any',
+            background_color: '#0b1120',
+            theme_color: '#070b14',
+            icons: [
+              { src: iconSvg, sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }
+            ]
+          };
+          manifestEl.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest));
+        } catch (e) {
+          // Игнорираме при ограничени iframe среди
+        }
+      }
+
+      function callGeminiAPI(prompt, systemInstruction) {
+        const sysInst = systemInstruction || '';
+        // Ако полето е празно, ключът остава '' (работи автоматично в този чат)
+        const apiKey = (state.geminiApiKey || '').trim();
+        const apiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=' + encodeURIComponent(apiKey);
+        const payload = {
+          contents: [{ parts: [{ text: prompt }] }]
+        };
+        if (sysInst) {
+          payload.systemInstruction = { parts: [{ text: sysInst }] };
+        }
+        const delays = [1000, 2000, 4000];
+
+        function attempt(idx) {
+          return fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          }).then((res) => {
+            if (!res.ok) {
+              return res.json().catch(() => null).then((errJson) => {
+                const detail = (errJson && errJson.error && errJson.error.message) ? errJson.error.message : '';
+                // Разпознаване на липсващ, невалиден или отхвърлен ключ без излишно чакане
+                const isKeyProblem = res.status === 401 || res.status === 403 ||
+                  (res.status === 400 && (!apiKey || /api[\s_-]*key|key not valid/i.test(detail)));
+                if (isKeyProblem) {
+                  const msg = !apiKey
+                    ? 'Липсва Gemini API ключ. Отвори Настройки (⚙), за да добавиш своя безплатен ключ от Google AI Studio.'
+                    : res.status === 401
+                      ? 'API ключът е невалиден или още не е активен (401). Ако е нов, изчакай около 1 минута и опитай пак.'
+                      : 'API ключът беше отхвърлен (' + res.status + ')' + (detail ? ': ' + detail : '');
+                  const authErr = new Error(msg);
+                  authErr.isAuthError = true;
+                  throw authErr;
+                }
+                if (res.status === 429) {
+                  const rateErr = new Error('Достигнат е временният лимит на безплатния план (429). Изчакай малко и опитай отново.');
+                  rateErr.retryable = true;
+                  throw rateErr;
+                }
+                throw new Error('API грешка: ' + res.status + (detail ? ' — ' + detail : ''));
+              });
+            }
+            return res.json().then((json) => {
+              const cand = json && json.candidates && json.candidates[0];
+              const part = cand && cand.content && cand.content.parts && cand.content.parts[0];
+              const text = part ? part.text : '';
+              if (!text) throw new Error('Празен отговор от Gemini API.');
+              return text;
+            });
+          }).catch((err) => {
+            if (err && err.isAuthError) throw err;
+            if (idx < delays.length) {
+              return new Promise((resolve) => setTimeout(resolve, delays[idx]))
+                .then(() => attempt(idx + 1));
+            }
+            throw err;
+          });
+        }
+
+        return attempt(0);
+      }
+
+      function simulateCppWithAI(code, stdin) {
+        clearConsole();
+        appendConsole('[AI Симулация] Проследяване на изпълнението чрез Gemini...', 'text-gold-400');
+        const sys = 'Ти си прецизен C++ компилатор и симулатор. Проследи кода спрямо подадения stdin и върни точно какъв би бил изходът (stdout) или съответната компилационна/runtime грешка на български език. Започни отговора си точно с [AI Симулация].';
+        const fence = '`'.repeat(3);
+        const prompt = 'C++ стандарт: ' + state.cppStd + '\nКод:\n' + fence + 'cpp\n' + code + '\n' + fence + '\n\nВход (stdin):\n' + (stdin || '(празен)');
+        return callGeminiAPI(prompt, sys)
+          .then((output) => {
+            clearConsole();
+            appendConsole(output, 'text-amber-200');
+            $('execMeta').textContent = 'AI Симулация';
+          })
+          .catch((err) => {
+            appendConsole('Грешка при AI симулация: ' + (err ? err.message : err), 'text-red-400');
+            if (err && err.isAuthError) {
+              addConsoleAction('Отвори Настройки (API ключ)', 'bg-gold-accent hover:bg-gold-400 text-navy-950', () => {
+                openSettingsModal();
+              });
+            }
+          });
+      }
+
+      function runCpp() {
+        const code = getEditorValue();
+        const stdin = $('stdinInput').value;
+        state.stdin = stdin;
+        saveState();
+        state.lastError = '';
+        clearConsole();
+        switchBottomTab('console');
+
+        if (state.cppBackend === 'ai') {
+          return simulateCppWithAI(code, stdin);
+        }
+
+        const runnerMap = {
+          wandbox: { name: 'Wandbox', fn: runViaWandbox },
+          godbolt: { name: 'Godbolt', fn: runViaGodbolt },
+          judge0: { name: 'Judge0', fn: runViaJudge0 }
+        };
+        const queue = state.cppBackend === 'auto'
+          ? [runnerMap.wandbox, runnerMap.godbolt, runnerMap.judge0]
+          : [runnerMap[state.cppBackend] || runnerMap.wandbox];
+
+        const startTime = performance.now();
+        const errors = [];
+
+        appendConsole('[C++] Компилиране (' + state.cppStd + ')...', 'text-gold-400');
+
+        function tryNext(idx) {
+          if (idx >= queue.length) return Promise.resolve(null);
+          const runner = queue[idx];
+          appendConsole('→ Свързване с ' + runner.name + '...', 'text-slate-400 text-xs');
+          return Promise.resolve()
+            .then(() => runner.fn(code, state.cppStd, stdin))
+            .catch((err) => {
+              const msg = (err && err.name === 'AbortError') ? 'изтекло време (timeout)' : (err ? err.message : 'неизвестна грешка');
+              errors.push(runner.name + ': ' + msg);
+              return tryNext(idx + 1);
+            });
+        }
+
+        return tryNext(0).then((result) => {
+          const elapsed = Math.round(performance.now() - startTime);
+
+          if (!result) {
+            clearConsole();
+            appendConsole('⚠ Външните онлайн C++ компилатори не отговориха или са блокирани (CORS / без мрежа).', 'text-amber-400 font-semibold');
+            appendConsole('Подробности: ' + errors.join(' | '), 'text-slate-500 text-xs');
+            appendConsole('Кодът НЕ е компилиран реално. Можеш да използваш честна AI симулация по-долу:', 'text-slate-300');
+            addConsoleAction('Симулирай изпълнението с AI Copilot', 'bg-gold-accent hover:bg-gold-400 text-navy-950', () => {
+              simulateCppWithAI(code, stdin);
+            });
+            $('execMeta').textContent = 'Недостъпно (' + elapsed + ' ms)';
+            return;
+          }
+
+          clearConsole();
+          appendConsole('✓ Изпълнено чрез: ' + result.server + ' | ' + elapsed + ' ms | Изходен код: ' + result.exitCode, 'text-gold-400 text-xs');
+          $('execMeta').textContent = elapsed + ' ms | код ' + result.exitCode;
+
+          if (result.compileErr) {
+            appendConsole('\n--- Съобщения от компилатора ---\n' + result.compileErr, 'text-red-400');
+            state.lastError = result.compileErr;
+            $('consoleBadge').classList.remove('hidden');
+          }
+          if (result.stdout) {
+            appendConsole('\n' + result.stdout, 'text-emerald-300');
+          }
+          if (result.stderr) {
+            appendConsole('\n--- Грешки при изпълнение (stderr) ---\n' + result.stderr, 'text-red-400');
+            state.lastError = (state.lastError ? state.lastError + '\n' : '') + result.stderr;
+            $('consoleBadge').classList.remove('hidden');
+          }
+          if (!result.stdout && !result.stderr && !result.compileErr) {
+            appendConsole('\n(Програмата завърши без изход на екрана.)', 'text-slate-500 italic');
+          }
+          if (state.lastError || result.exitCode !== 0) {
+            addConsoleAction('Поправи грешката с AI', 'bg-red-500/20 hover:bg-red-500/30 border border-red-500/50 text-red-300', () => {
+              openCopilotMobile();
+              sendAiRequest('Поправи грешката от конзолата и ми покажи коригирания код.');
+            });
+          }
+        });
+      }
+
+      function handleRun() {
+        if (isRunning) return;
+        isRunning = true;
+        $('runIcon').classList.add('hidden');
+        $('runSpinner').classList.remove('hidden');
+        $('btnRun').disabled = true;
+
+        const finish = () => {
+          isRunning = false;
+          $('runIcon').classList.remove('hidden');
+          $('runSpinner').classList.add('hidden');
+          $('btnRun').disabled = false;
+        };
+
+        try {
+          if (isWebFile(state.activeFile)) {
+            runWebPreview(true);
+            finish();
+          } else {
+            Promise.resolve(runCpp()).then(finish, (err) => {
+              appendConsole('Грешка при стартиране: ' + (err ? err.message : err), 'text-red-400');
+              finish();
+            });
+          }
+        } catch (err) {
+          appendConsole('Грешка при стартиране: ' + (err ? err.message : err), 'text-red-400');
+          finish();
+        }
+      }
+
+      // ---------- AI COPILOT ПАНЕЛ ----------
+      function renderMarkdownWithCodeActions(mdText) {
+        const container = document.createElement('div');
+        container.className = 'ai-markdown text-slate-200 leading-relaxed space-y-2';
+
+        const fenceRe = new RegExp('`{3}([\\w+-]*)\\n?([\\s\\S]*?)`{3}', 'g');
+        const parts = mdText.split(fenceRe);
+        for (let i = 0; i < parts.length; i += 3) {
+          const textPart = parts[i];
+          if (textPart && textPart.trim()) {
+            const pWrap = document.createElement('div');
+            let html = escapeHtml(textPart.trim())
+              .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+              .replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>')
+              .replace(/^\s*[-*]\s+(.*)$/gm, '<li>$1</li>')
+              .replace(/\n/g, '<br>');
+            if (html.includes('<li>')) {
+              html = html.replace(/(<li>[\s\S]*<\/li>)/g, '<ul>$1</ul>');
+            }
+            pWrap.innerHTML = html;
+            container.appendChild(pWrap);
+          }
+
+          if (i + 2 < parts.length) {
+            const lang = parts[i + 1] || 'code';
+            const codeContent = parts[i + 2].replace(/\n$/, '');
+            const block = document.createElement('div');
+            block.className = 'rounded-xl overflow-hidden border border-navy-700 bg-navy-950 my-2';
+
+            const header = document.createElement('div');
+            header.className = 'px-2.5 py-1.5 bg-navy-900 border-b border-navy-700 flex items-center justify-between gap-1.5 flex-wrap';
+            header.innerHTML = `<span class="text-[10px] font-mono uppercase text-slate-400">${escapeHtml(lang)}</span>`;
+
+            const btns = document.createElement('div');
+            btns.className = 'flex items-center gap-1';
+
+            const copyBtn = document.createElement('button');
+            copyBtn.className = 'px-2 py-0.5 rounded bg-navy-800 hover:bg-navy-700 text-[10px] text-slate-200';
+            copyBtn.textContent = 'Копирай';
+            copyBtn.onclick = () => {
+              const ta = document.createElement('textarea');
+              ta.value = codeContent;
+              document.body.appendChild(ta);
+              ta.select();
+              document.execCommand('copy');
+              ta.remove();
+              showToast('Кодът е копиран!', 'success');
+            };
+
+            const applyBtn = document.createElement('button');
+            applyBtn.className = 'px-2 py-0.5 rounded bg-gold-accent/20 hover:bg-gold-accent/30 border border-gold-500/40 text-[10px] font-semibold text-gold-400';
+            applyBtn.textContent = 'Приложи в редактора';
+            applyBtn.onclick = () => {
+              undoApplySnapshot = { file: state.activeFile, content: getEditorValue() };
+              state.files[state.activeFile] = codeContent;
+              setEditorValue(codeContent, getCodeMirrorMode(state.activeFile));
+              saveState();
+              showToast('Кодът е приложен в редактора.', 'gold', {
+                label: 'Върни предишния код',
+                onClick: () => {
+                  if (undoApplySnapshot) {
+                    state.files[undoApplySnapshot.file] = undoApplySnapshot.content;
+                    if (state.activeFile === undoApplySnapshot.file) {
+                      setEditorValue(undoApplySnapshot.content, getCodeMirrorMode(undoApplySnapshot.file));
+                    }
+                    saveState();
+                    showToast('Предишният код е възстановен.', 'info');
+                  }
+                }
+              });
+            };
+
+            const newFileBtn = document.createElement('button');
+            newFileBtn.className = 'px-2 py-0.5 rounded bg-navy-800 hover:bg-navy-700 text-[10px] text-sky-300';
+            newFileBtn.textContent = 'Нов файл';
+            newFileBtn.onclick = () => {
+              const extMap = { cpp: '.cpp', 'c++': '.cpp', html: '.html', css: '.css', js: '.js', javascript: '.js' };
+              const ext = extMap[lang.toLowerCase()] || getFileExtension(state.activeFile) || '.cpp';
+              let idx = 1;
+              while (state.files[`copilot_${idx}${ext}`] !== undefined) idx++;
+              const fname = `copilot_${idx}${ext}`;
+              state.files[fname] = codeContent;
+              openFile(fname);
+              showToast(`Създаден е ${fname}`, 'success');
+            };
+
+            btns.append(copyBtn, applyBtn, newFileBtn);
+            header.appendChild(btns);
+
+            const pre = document.createElement('pre');
+            pre.className = 'p-2.5 overflow-x-auto text-[11px] sm:text-xs font-mono text-slate-200 leading-relaxed';
+            pre.textContent = codeContent;
+
+            block.append(header, pre);
+            container.appendChild(block);
+          }
+        }
+        return container;
+      }
+
+      function addChatMessage(role, content, isMarkdown = false) {
+        const box = $('aiMessages');
+        const wrap = document.createElement('div');
+        if (role === 'user') {
+          wrap.className = 'ml-6 bg-gold-accent/15 border border-gold-500/30 rounded-xl p-2.5 text-slate-100';
+          wrap.textContent = content;
+        } else {
+          wrap.className = 'mr-2 bg-navy-850 border border-navy-700 rounded-xl p-3';
+          if (isMarkdown) {
+            wrap.appendChild(renderMarkdownWithCodeActions(content));
+          } else {
+            wrap.textContent = content;
+          }
+        }
+        box.appendChild(wrap);
+        box.scrollTop = box.scrollHeight;
+        return wrap;
+      }
+
+      function sendAiRequest(userPrompt) {
+        const text = (userPrompt || $('aiInput').value).trim();
+        if (!text) return;
+        $('aiInput').value = '';
+        addChatMessage('user', text);
+
+        const loadingEl = addChatMessage('ai', 'Copilot мисли...');
+        loadingEl.classList.add('animate-pulse', 'text-gold-400');
+
+        const mode = $('aiModeSelect').value;
+        const sys = mode === 'study'
+          ? 'Ти си CodePilot — приятелски настроен AI ментор по програмиране (C++, HTML, CSS, JS), вграден в IDE за таблет. Отговаряй на български език. Обяснявай стъпка по стъпка и ясно. Когато даваш код, винаги го слагай в Markdown кодов блок.'
+          : 'Ти си CodePilot — експертен програмист (C++, HTML, CSS, JS). Отговаряй кратко и директно на български език, фокусирай се върху работещ, чист код в Markdown кодов блок.';
+
+        const fence = '`'.repeat(3);
+        let context = '';
+        if ($('ctxAllFiles').checked) {
+          context += '\n=== ВСИЧКИ ФАЙЛОВЕ В ПРОЕКТА ===\n';
+          Object.keys(state.files).forEach((fn) => {
+            context += '\n--- ' + fn + ' ---\n' + fence + '\n' + state.files[fn] + '\n' + fence + '\n';
+          });
+        } else if ($('ctxActiveFile').checked) {
+          context += '\n=== АКТИВЕН ФАЙЛ: ' + state.activeFile + ' ===\n' + fence + '\n' + getEditorValue() + '\n' + fence + '\n';
+        }
+        if (state.lastError) {
+          context += '\n=== ПОСЛЕДНА ГРЕШКА ОТ КОНЗОЛАТА ===\n' + state.lastError + '\n';
+        }
+
+        return callGeminiAPI(text + '\n' + context, sys)
+          .then((reply) => {
+            loadingEl.remove();
+            addChatMessage('ai', reply, true);
+          })
+          .catch((err) => {
+            loadingEl.remove();
+            const errBubble = addChatMessage('ai', '⚠ Грешка при връзка с AI Copilot: ' + (err ? err.message : err));
+            if (err && err.isAuthError) {
+              const openBtn = document.createElement('button');
+              openBtn.className = 'mt-2 block px-3 py-1.5 rounded-lg bg-gold-accent hover:bg-gold-400 text-navy-950 text-xs font-bold active:scale-95 transition';
+              openBtn.textContent = 'Отвори Настройки (API ключ)';
+              openBtn.onclick = () => openSettingsModal();
+              errBubble.appendChild(openBtn);
+            }
+          });
+      }
+
+      // ---------- МОБИЛНИ ЧЕКМЕДЖЕТА ----------
+      function openExplorerMobile() {
+        $('explorerPanel').classList.remove('-translate-x-full');
+        $('drawerBackdrop').classList.remove('hidden');
+      }
+      function openCopilotMobile() {
+        $('copilotPanel').classList.remove('translate-x-full');
+        $('drawerBackdrop').classList.remove('hidden');
+      }
+      function closeMobileDrawers() {
+        $('explorerPanel').classList.add('-translate-x-full');
+        $('copilotPanel').classList.add('translate-x-full');
+        $('drawerBackdrop').classList.add('hidden');
+      }
+      // Отваряне на модала за настройки със синхронизирани полета
+      function openSettingsModal() {
+        $('geminiApiKeyInput').value = state.geminiApiKey || '';
+        $('apiKeyTestResult').classList.add('hidden');
+        updateApiKeyStatus();
+        $('settingsModal').classList.remove('hidden');
+      }
+
+      // ---------- СВЪРЗВАНЕ НА СЪБИТИЯ ----------
+      function bindEvents() {
+        $('btnRun').addEventListener('click', handleRun);
+        $('btnToggleExplorer').addEventListener('click', () => {
+          if (window.innerWidth < 1024) openExplorerMobile();
+          else {
+            $('explorerPanel').classList.toggle('lg:hidden');
+            setTimeout(() => cmEditor && cmEditor.refresh(), 50);
+          }
+        });
+        $('btnOpenSettings').addEventListener('click', openSettingsModal);
+        $('settingsModalClose').addEventListener('click', () => $('settingsModal').classList.add('hidden'));
+        $('settingsModalDone').addEventListener('click', () => {
+          state.geminiApiKey = $('geminiApiKeyInput').value.trim();
+          updateApiKeyStatus();
+          saveState();
+          $('settingsModal').classList.add('hidden');
+        });
+
+        // Управление на локалния Gemini API ключ
+        $('geminiApiKeyInput').addEventListener('input', (e) => {
+          state.geminiApiKey = e.target.value.trim();
+          updateApiKeyStatus();
+          saveState();
+        });
+        $('btnToggleKeyVisibility').addEventListener('click', () => {
+          const inp = $('geminiApiKeyInput');
+          const showing = inp.type === 'text';
+          inp.type = showing ? 'password' : 'text';
+          $('btnToggleKeyVisibility').textContent = showing ? 'Покажи' : 'Скрий';
+        });
+        $('btnClearApiKey').addEventListener('click', () => {
+          state.geminiApiKey = '';
+          $('geminiApiKeyInput').value = '';
+          $('apiKeyTestResult').classList.add('hidden');
+          updateApiKeyStatus();
+          saveState();
+          showToast('API ключът е изтрит от устройството.', 'info');
+        });
+        $('btnTestApiKey').addEventListener('click', () => {
+          const btn = $('btnTestApiKey');
+          const box = $('apiKeyTestResult');
+          state.geminiApiKey = $('geminiApiKeyInput').value.trim();
+          updateApiKeyStatus();
+          saveState();
+
+          btn.disabled = true;
+          box.className = 'text-[11px] rounded-lg px-2.5 py-1.5 border border-gold-500/40 bg-navy-950 text-gold-300';
+          box.textContent = 'Тестване на връзката с Gemini...';
+          box.classList.remove('hidden');
+
+          callGeminiAPI('Отговори само с думата: OK', 'Ти си кратък тест за връзка.')
+            .then(() => {
+              box.className = 'text-[11px] rounded-lg px-2.5 py-1.5 border border-emerald-500/50 bg-emerald-500/10 text-emerald-300';
+              box.textContent = '✓ Връзката с Gemini API работи успешно!';
+            })
+            .catch((err) => {
+              box.className = 'text-[11px] rounded-lg px-2.5 py-1.5 border border-red-500/50 bg-red-500/10 text-red-300';
+              box.textContent = '✕ ' + (err ? err.message : err);
+            })
+            .then(() => {
+              btn.disabled = false;
+            });
+        });
+        $('btnToggleCopilot').addEventListener('click', () => {
+          if (window.innerWidth < 1024) openCopilotMobile();
+          else {
+            $('copilotPanel').classList.toggle('lg:hidden');
+            setTimeout(() => cmEditor && cmEditor.refresh(), 50);
+          }
+        });
+        $('btnCloseExplorerMobile').addEventListener('click', closeMobileDrawers);
+        $('btnCloseCopilotMobile').addEventListener('click', closeMobileDrawers);
+        $('drawerBackdrop').addEventListener('click', closeMobileDrawers);
+
+        // Файлови действия
+        $('btnNewFile').addEventListener('click', () => openFileModal('new'));
+        $('fileModalClose').addEventListener('click', closeFileModal);
+        $('fileModalCancel').addEventListener('click', closeFileModal);
+        $('fileModalConfirm').addEventListener('click', submitFileModal);
+        $('fileModalName').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') submitFileModal();
+        });
+
+        $('confirmModalCancel').addEventListener('click', () => $('confirmModal').classList.add('hidden'));
+        $('confirmModalOk').addEventListener('click', () => {
+          $('confirmModal').classList.add('hidden');
+          if (confirmCallback) confirmCallback();
+        });
+
+        // Шаблони
+        $('btnTemplateCpp').addEventListener('click', () => {
+          openConfirmModal('C++ Проект', 'Това ще зареди чистия C++ шаблон и ще замени текущите файлове.', () => {
+            state.files = Object.assign({}, TEMPLATES.cpp);
+            state.openTabs = ['main.cpp'];
+            openFile('main.cpp');
+            setTimeout(() => setEditorCursor(4, 4), 30);
+            showToast('Зареден е C++ Проект.', 'success');
+          });
+        });
+        $('btnTemplateWeb').addEventListener('click', () => {
+          openConfirmModal('Уеб Проект', 'Това ще зареди чистия HTML/CSS/JS шаблон и ще замени текущите файлове.', () => {
+            state.files = Object.assign({}, TEMPLATES.web);
+            state.openTabs = ['index.html', 'style.css', 'script.js'];
+            openFile('index.html');
+            setTimeout(() => setEditorCursor(9, 4), 30);
+            runWebPreview(false);
+            showToast('Зареден е Уеб Проект.', 'success');
+          });
+        });
+
+        // Изтегляне / Експорт / Импорт
+        $('btnDownloadFile').addEventListener('click', () => {
+          const blob = new Blob([getEditorValue()], { type: 'text/plain;charset=utf-8' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = state.activeFile;
+          a.click();
+          URL.revokeObjectURL(a.href);
+        });
+        $('btnExportJson').addEventListener('click', () => {
+          const blob = new Blob([JSON.stringify(state.files, null, 2)], { type: 'application/json' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'codepilot_project.json';
+          a.click();
+          URL.revokeObjectURL(a.href);
+          showToast('Проектът е експортиран като JSON.', 'success');
+        });
+        $('btnImportJson').addEventListener('click', () => $('importJsonInput').click());
+        $('importJsonInput').addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const parsed = JSON.parse(reader.result);
+              if (typeof parsed === 'object' && Object.keys(parsed).length > 0) {
+                state.files = parsed;
+                state.openTabs = [Object.keys(parsed)[0]];
+                openFile(Object.keys(parsed)[0]);
+                showToast('Проектът е импортиран успешно!', 'success');
+              } else {
+                showToast('Невалиден JSON формат.', 'error');
+              }
+            } catch (err) {
+              showToast('Грешка при четене на JSON файла.', 'error');
+            }
+          };
+          reader.readAsText(file);
+        });
+
+        // C++ настройки (синхронизиране десктоп + модал)
+        const syncCppSettings = () => {
+          $('cppStdSelect').value = state.cppStd;
+          $('mobileCppStd').value = state.cppStd;
+          $('cppBackendSelect').value = state.cppBackend;
+          $('mobileCppBackend').value = state.cppBackend;
+          saveState();
+        };
+        $('cppStdSelect').addEventListener('change', (e) => { state.cppStd = e.target.value; syncCppSettings(); });
+        $('mobileCppStd').addEventListener('change', (e) => { state.cppStd = e.target.value; syncCppSettings(); });
+        $('cppBackendSelect').addEventListener('change', (e) => { state.cppBackend = e.target.value; syncCppSettings(); });
+        $('mobileCppBackend').addEventListener('change', (e) => { state.cppBackend = e.target.value; syncCppSettings(); });
+
+        // Долен панел
+        document.querySelectorAll('.bottom-tab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => switchBottomTab(btn.dataset.bottomTab));
+        });
+        document.querySelectorAll('.panel-size-btn').forEach((btn) => {
+          btn.addEventListener('click', () => setPanelSize(btn.dataset.panelSize));
+        });
+        $('autoPreviewToggle').addEventListener('change', (e) => {
+          state.autoPreview = e.target.checked;
+          saveState();
+        });
+        $('btnRefreshPreview').addEventListener('click', () => runWebPreview(true));
+        $('btnExpandPreview').addEventListener('click', () => {
+          setPanelSize(state.panelSize === 'large' ? 'medium' : 'large');
+        });
+        $('stdinInput').addEventListener('input', (e) => {
+          state.stdin = e.target.value;
+          saveState();
+        });
+
+        // AI Copilot
+        $('btnSendAi').addEventListener('click', () => sendAiRequest());
+        $('aiInput').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            sendAiRequest();
+          }
+        });
+        $('btnClearChat').addEventListener('click', () => {
+          $('aiMessages').innerHTML = '';
+          addChatMessage('ai', 'Историята е изчистена. Как да ти помогна?');
+        });
+
+        const chipPrompts = {
+          explain: 'Обясни подробно как работи текущият код.',
+          findBugs: 'Прегледай кода за логически или синтактични грешки и ми кажи какво да оправя.',
+          fixError: 'Поправи последната грешка от конзолата и ми дай коригирания код.',
+          comment: 'Добави ясни коментари на български към текущия код.',
+          optimize: 'Оптимизирай кода, така че да е по-чист и ефективен.',
+          genInput: 'Генерирай подходящ пример за входни данни (stdin) за тази програма.'
+        };
+        document.querySelectorAll('.ai-chip').forEach((chip) => {
+          chip.addEventListener('click', () => {
+            sendAiRequest(chipPrompts[chip.dataset.chip]);
+          });
+        });
+      }
+
+      // ---------- СТАРТ НА ПРИЛОЖЕНИЕТО ----------
+      window.addEventListener('load', () => {
+        loadState();
+        initEditor();
+        buildTouchToolbar();
+        renderFileList();
+        renderTabs();
+        $('stdinInput').value = state.stdin;
+        $('cppStdSelect').value = state.cppStd;
+        $('mobileCppStd').value = state.cppStd;
+        $('cppBackendSelect').value = state.cppBackend;
+        $('mobileCppBackend').value = state.cppBackend;
+        $('autoPreviewToggle').checked = !!state.autoPreview;
+        $('geminiApiKeyInput').value = state.geminiApiKey || '';
+        updateApiKeyStatus();
+        setupPwaManifest();
+        setPanelSize(state.panelSize || 'medium');
+        bindEvents();
+      });
+    })();
+  </script>
+</body>
+</html>
